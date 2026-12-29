@@ -1,0 +1,702 @@
+
+<!DOCTYPE html>
+<html lang="pt-BR">
+<head>
+<meta charset="UTF-8">
+<meta name="viewport" content="width=device-width,initial-scale=1">
+<title>Galo Manager</title>
+<style>
+:root{--bg:#101216;--panel:#1c2028;--gold:#f2c230;--muted:#aeb5c2;--line:#343b48}
+*{box-sizing:border-box}
+body{margin:0;background:var(--bg);color:white;font-family:Arial,sans-serif}
+header{background:#191d25;padding:18px;border-bottom:3px solid var(--gold);display:flex;justify-content:space-between;flex-wrap:wrap;gap:12px}
+h1{margin:0;color:var(--gold)}
+nav{display:flex;overflow:auto;gap:5px;padding:10px;background:#151920;position:sticky;top:0;z-index:5}
+button,select{padding:10px;border-radius:7px;border:1px solid var(--line);background:#252c37;color:white;cursor:pointer}
+button.active,.primary{background:var(--gold);color:black}
+button:disabled{opacity:.4;cursor:not-allowed}
+main{max-width:1100px;margin:auto;padding:14px}
+.page{display:none}.page.active{display:block}
+.card{background:var(--panel);border:1px solid var(--line);padding:14px;border-radius:12px;margin-bottom:12px}
+.grid{display:grid;grid-template-columns:repeat(auto-fit,minmax(210px,1fr));gap:12px}
+.metric{font-size:26px;font-weight:bold;color:var(--gold)}
+.muted{color:var(--muted)}
+.row{display:flex;align-items:center;justify-content:space-between;gap:10px;flex-wrap:wrap}
+table{width:100%;border-collapse:collapse;font-size:13px}
+td,th{padding:9px;border-bottom:1px solid var(--line);text-align:left}
+th{color:var(--gold)}
+.highlight{background:#39321a}
+.player{display:flex;justify-content:space-between;align-items:center;padding:9px 0;border-bottom:1px solid var(--line);gap:8px}
+.pitch{height:330px;position:relative;overflow:hidden;border:3px solid white;border-radius:9px;background:repeating-linear-gradient(0deg,#17643b 0 42px,#1b7043 42px 84px);margin:12px 0}
+.pitch:before{content:"";position:absolute;left:50%;height:100%;border-left:2px solid white}
+.pitch:after{content:"";position:absolute;width:80px;height:80px;border:2px solid white;border-radius:50%;left:calc(50% - 40px);top:calc(50% - 40px)}
+.dot{position:absolute;width:28px;height:28px;border-radius:50%;background:#111;border:2px solid white;color:white;display:grid;place-items:center;font-size:10px;transform:translate(-50%,-50%);z-index:2}
+.dot.opponent{background:white;color:black}
+.log{background:#111821;padding:10px;border-radius:8px;max-height:180px;overflow:auto}
+.notice{padding:10px;border-left:3px solid var(--gold);background:#302c19;margin:10px 0}
+.tablewrap{overflow:auto}
+.actions{display:flex;gap:8px;flex-wrap:wrap;margin:12px 0}
+.sectionTitle{color:var(--gold)}
+@media(max-width:600px){main{padding:8px}.pitch{height:280px}}
+</style>
+</head>
+<body>
+<header>
+<div><h1>⚫ GALO MANAGER ⚪</h1><small>O comando é seu. A história é nossa.</small></div>
+<div>Temporada <b id="topSeason">2026</b><br>Caixa <b id="topCash">€50 mi</b></div>
+</header>
+<nav>
+<button class="active" onclick="go('inicio',this)">Início</button>
+<button onclick="go('elenco',this)">Elenco</button>
+<button onclick="go('tatico',this)">Tática</button>
+<button onclick="go('mercado',this)">Mercado</button>
+<button onclick="go('competicoes',this)">Competições</button>
+<button onclick="go('partida',this)">Partidas</button>
+<button onclick="go('estadio',this)">Estádio</button>
+<button onclick="go('base',this)">Base</button>
+<button onclick="go('financas',this)">Finanças</button>
+</nav>
+<main>
+
+<section id="inicio" class="page active">
+<h2>Painel do treinador</h2>
+<div class="grid">
+<div class="card">Próximo compromisso<div class="metric" id="nextComp">Libertadores</div><span id="nextOpponent">Atlético-MG</span></div>
+<div class="card">Posição no Brasileirão<div class="metric" id="leaguePos">1º</div></div>
+<div class="card">Moral do elenco<div class="metric" id="morale">85%</div></div>
+<div class="card">Temporada<div class="metric" id="seasonHome">2026</div></div>
+</div>
+<div class="card"><h3>Central do clube</h3>Gerencie o Atlético, dispute campeonatos, contrate jogadores e construa sua história.</div>
+<div class="card"><h3>Últimas notícias</h3><div id="news">A temporada começou!</div></div>
+</section>
+
+<section id="elenco" class="page">
+<h2>Elenco profissional</h2>
+<div class="card">
+<div class="row"><b>Plantel</b><select id="filter" onchange="renderSquad()"><option>Todos</option><option>Goleiro</option><option>Defensor</option><option>Meio-campo</option><option>Atacante</option></select></div>
+<div id="squadList"></div>
+</div>
+</section>
+
+<section id="tatico" class="page">
+<h2>Quadro tático</h2>
+<div class="card">
+<div class="row">
+<select id="formation"><option>4-3-3</option><option>4-4-2</option><option>4-2-3-1</option><option>3-5-2</option></select>
+<button class="primary" onclick="autoLineup()">Escalação automática</button>
+</div>
+<div class="pitch" id="pitch"></div>
+<p class="muted">Escolha os jogadores abaixo para montar seu time titular.</p>
+<div id="tacticalList"></div>
+</div>
+</section>
+
+<section id="mercado" class="page">
+<h2>Mercado da bola</h2>
+<div class="card"><div id="marketList"></div></div>
+</section>
+
+<section id="competicoes" class="page">
+<h2>Competições</h2>
+<div class="card">
+<select id="competitionSelect" onchange="renderCompetition()">
+<option>Libertadores</option><option>Brasileirão</option><option>Copa do Brasil</option><option>Sul-Americana</option><option>Mundial</option>
+</select>
+<div id="competitionContent"></div>
+</div>
+</section>
+
+<section id="partida" class="page">
+<h2>Central de partidas</h2>
+<div class="card">
+<div id="matchTitle">Atlético-MG x Adversário</div>
+<div class="row" style="justify-content:center;gap:25px;padding:10px">
+<div>ATLÉTICO<div class="metric" id="homeScore">0</div></div>
+<h2>X</h2>
+<div><span id="awayName">ADVERSÁRIO</span><div class="metric" id="awayScore">0</div></div>
+</div>
+<div class="pitch" id="matchPitch"></div>
+<h2 id="minute">PRÉ-JOGO</h2>
+<button class="primary" onclick="startMatch()">Iniciar partida</button>
+<button id="nextEvent" onclick="eventStep()" disabled>Próximo lance</button>
+<button id="finishMatch" onclick="finishMatch()" disabled>Finalizar partida</button>
+<div class="log" id="matchLog">Prepare sua equipe!</div>
+</div>
+</section>
+
+<section id="estadio" class="page">
+<h2>Arena MRV</h2>
+<div class="card">
+<div class="metric" id="capacity">46.000</div>Capacidade atual
+<p id="stadiumLevel">Estádio nível 1</p>
+<button class="primary" onclick="upgradeStadium()">Ampliar estádio (€10 milhões)</button>
+</div>
+</section>
+
+<section id="base" class="page">
+<h2>Categorias de base</h2>
+<div class="grid">
+<div class="card"><h3>Sub-17</h3><div id="u17">Nenhum torneio disputado</div><button onclick="playYouth('Sub-17')">Disputar torneio</button></div>
+<div class="card"><h3>Sub-20</h3><div id="u20">Nenhum torneio disputado</div><button onclick="playYouth('Sub-20')">Disputar torneio</button></div>
+</div>
+<div class="card"><h3>Jovens talentos</h3><div id="youthList"></div><button class="primary" onclick="generateYouth()">Buscar promessa</button></div>
+</section>
+
+<section id="financas" class="page">
+<h2>Finanças</h2>
+<div class="grid">
+<div class="card">Saldo<div class="metric" id="cashMetric">€50 mi</div></div>
+<div class="card">Folha salarial<div class="metric">€1,8 mi</div></div>
+<div class="card">Premiação por vitória<div class="metric">€1,2 mi</div></div>
+</div>
+<div class="card"><h3>Movimentações</h3><div id="financeHistory"></div></div>
+</section>
+</main>
+
+<script>
+const $=id=>document.getElementById(id);
+const CLUBS=[
+"Atlético-MG","River Plate","Boca Juniors","Flamengo",
+"Palmeiras","São Paulo","Fluminense","Botafogo",
+"Grêmio","Internacional","Peñarol","Nacional",
+"Olimpia","Cerro Porteño","LDU","Independiente del Valle",
+"Colo-Colo","Racing","San Lorenzo","Barcelona-EQU",
+"The Strongest","Universitario","Talleres","Estudiantes",
+"Rosario Central","Bolívar","Caracas","Sporting Cristal",
+"Junior Barranquilla","Deportivo Táchira","Libertad","Athletico-PR"
+];
+const LEAGUE_CLUBS=[
+"Atlético-MG","Flamengo","Palmeiras","Botafogo","São Paulo",
+"Fluminense","Grêmio","Internacional","Cruzeiro","Corinthians",
+"Santos","Vasco","Bahia","Fortaleza","Athletico-PR","Bragantino",
+"Cuiabá","Vitória","Goiás","Coritiba"
+];
+const state={
+season:2026,cash:50,morale:85,capacity:46000,stadium:1,
+squad:[],lineup:[],league:[],leagueRounds:[],leagueRound:0,
+competitions:{},history:[],match:null,market:[
+["Gabigol","Atacante",82,9],["Éverton Ribeiro","Meio-campo",81,6],
+["Zé Rafael","Meio-campo",80,7],["Lucas Veríssimo","Defensor",80,7],
+["Jovem goleiro","Goleiro",70,2]
+],youth:[]
+};
+const historical={
+2013:[
+["Victor","Goleiro",84],["Giovanni","Goleiro",72],
+["Marcos Rocha","Defensor",80],["Réver","Defensor",84],
+["Leonardo Silva","Defensor",82],["Júnior César","Defensor",76],
+["Richarlyson","Defensor",74],["Pierre","Meio-campo",77],
+["Leandro Donizete","Meio-campo",78],["Josué","Meio-campo",75],
+["Ronaldinho","Meio-campo",91],["Bernard","Atacante",83],
+["Diego Tardelli","Atacante",84],["Jô","Atacante",82],
+["Luan","Atacante",78],["Alecsandro","Atacante",76]
+],
+2014:[
+["Victor","Goleiro",85],["Giovanni","Goleiro",72],
+["Marcos Rocha","Defensor",81],["Réver","Defensor",82],
+["Leonardo Silva","Defensor",83],["Douglas Santos","Defensor",78],
+["Pierre","Meio-campo",76],["Leandro Donizete","Meio-campo",78],
+["Josué","Meio-campo",75],["Ronaldinho","Meio-campo",88],
+["Dátolo","Meio-campo",80],["Luan","Atacante",80],
+["Diego Tardelli","Atacante",85],["Jô","Atacante",80],
+["Carlos","Atacante",73]
+]};
+const current=[
+["Everson","Goleiro",82],["Matheus Mendes","Goleiro",72],
+["Guilherme Arana","Defensor",84],["Junior Alonso","Defensor",82],
+["Lyanco","Defensor",79],["Saravia","Defensor",78],
+["Battaglia","Meio-campo",81],["Gustavo Scarpa","Meio-campo",83],
+["Zaracho","Meio-campo",82],["Hulk","Atacante",88],
+["Paulinho","Atacante",85],["Deyverson","Atacante",78],
+["Igor Gomes","Meio-campo",77],["Rubens","Meio-campo",76],
+["Rony","Atacante",79],["Mariano","Defensor",74]
+];
+
+function go(id,button){
+document.querySelectorAll(".page").forEach(x=>x.classList.toggle("active",x.id===id));
+document.querySelectorAll("nav button").forEach(x=>x.classList.remove("active"));
+if(button)button.classList.add("active");
+}
+function openPage(id){
+go(id,document.querySelector(`nav button[onclick*="'${id}'"]`));
+}
+function money(n){return "€"+Number(n).toFixed(1).replace(".0","")+" mi"}
+function sortTable(a,b){return b.pts-a.pts||(b.gp-b.gc)-(a.gp-a.gc)||b.gp-a.gp||a.name.localeCompare(b.name)}
+function makeTeam(name){return{name,pts:0,j:0,v:0,e:0,d:0,gp:0,gc:0}}
+function updateTeam(arr,home,away,h,a){
+let x=arr.find(t=>t.name===home),y=arr.find(t=>t.name===away);
+if(!x||!y)return;
+x.j++;y.j++;x.gp+=h;x.gc+=a;y.gp+=a;y.gc+=h;
+if(h>a){x.v++;x.pts+=3;y.d++}
+else if(h<a){y.v++;y.pts+=3;x.d++}
+else{x.e++;y.e++;x.pts++;y.pts++}
+}
+function makeGroups(comp){
+let teams=CLUBS.slice();
+let groups=[];
+for(let i=0;i<8;i++){
+let names=teams.slice(i*4,i*4+4);
+let g={name:"Grupo "+String.fromCharCode(65+i),teams:names.map(makeTeam),fixtures:[]};
+for(let a=0;a<4;a++)for(let b=a+1;b<4;b++){
+g.fixtures.push({home:names[a],away:names[b],played:false,score:""});
+}
+groups.push(g);
+}
+return{type:"groups",name:comp,stage:"Grupos",groups,rounds:[],roundIndex:0,champion:null};
+}
+function makeKnockout(comp,teams){
+let shuffled=teams.slice();
+let fixtures=[];
+for(let i=0;i<shuffled.length;i+=2){
+fixtures.push({home:shuffled[i],away:shuffled[i+1],played:false,score:"",winner:null});
+}
+return{type:"knockout",name:comp,stage:"Oitavas de final",rounds:[{name:stageName(fixtures.length),fixtures}],roundIndex:0,champion:null};
+}
+function stageName(n){
+if(n===16)return"Oitavas de final";
+if(n===8)return"Quartas de final";
+if(n===4)return"Semifinais";
+if(n===2)return"Final";
+return"Fase eliminatória";
+}
+function buildLeagueSchedule(){
+let names=LEAGUE_CLUBS.slice();
+if(names.length%2)names.push("FOLGA");
+let rounds=[],n=names.length;
+let arr=names.slice();
+for(let r=0;r<n-1;r++){
+let fixtures=[];
+for(let i=0;i<n/2;i++){
+let a=arr[i],b=arr[n-1-i];
+if(a!=="FOLGA"&&b!=="FOLGA"){
+if(r%2===0)fixtures.push({home:a,away:b,played:false,score:""});
+else fixtures.push({home:b,away:a,played:false,score:""});
+}
+}
+rounds.push(fixtures);
+arr=[arr[0],arr[n-1],...arr.slice(1,n-1)];
+}
+let second=rounds.map(round=>round.map(f=>({home:f.away,away:f.home,played:false,score:""})));
+return rounds.concat(second);
+}
+function setupCompetitions(){
+state.competitions={
+"Libertadores":makeGroups("Libertadores"),
+"Sul-Americana":makeGroups("Sul-Americana"),
+"Copa do Brasil":makeKnockout("Copa do Brasil",CLUBS.slice(0,32)),
+"Mundial":makeKnockout("Mundial",[
+"Atlético-MG","Real Madrid","Manchester City","Bayern",
+"Flamengo","River Plate","Boca Juniors","PSG",
+"Palmeiras","Inter de Milão","Liverpool","Al-Hilal",
+"Barcelona","Chelsea","Al Ahly","Monterrey"
+])
+};
+}
+function newSeason(){
+state.squad=(historical[state.season]||current).map(p=>({name:p[0],pos:p[1],ovr:p[2]}));
+state.lineup=[];
+state.history=[];
+state.match=null;
+state.league=LEAGUE_CLUBS.map(makeTeam);
+state.leagueRounds=buildLeagueSchedule();
+state.leagueRound=0;
+setupCompetitions();
+renderAll();save();
+}
+function renderHeader(){
+$("topSeason").textContent=state.season;
+$("topCash").textContent=money(state.cash);
+$("seasonHome").textContent=state.season;
+$("cashMetric").textContent=money(state.cash);
+$("morale").textContent=state.morale+"%";
+$("capacity").textContent=state.capacity.toLocaleString("pt-BR");
+$("stadiumLevel").textContent="Estádio nível "+state.stadium;
+}
+function renderSquad(){
+let f=$("filter").value;
+$("squadList").innerHTML=state.squad.filter(p=>f==="Todos"||p.pos===f).map(p=>
+`<div class="player"><span><b>${p.name}</b><br><small class="muted">${p.pos}</small></span><b>GER ${p.ovr}</b></div>`).join("");
+}
+function renderTactics(){
+let coords=[[50,88],[20,72],[40,76],[60,76],[80,72],[30,52],[50,58],[70,52],[22,27],[50,20],[78,27]];
+$("pitch").querySelectorAll(".dot").forEach(x=>x.remove());
+state.lineup.slice(0,11).forEach((name,i)=>{
+let p=state.squad.find(x=>x.name===name);if(!p)return;
+let d=document.createElement("div");d.className="dot";
+d.style.left=coords[i][0]+"%";d.style.top=coords[i][1]+"%";
+d.textContent=p.name.split(" ").map(x=>x[0]).join("").slice(0,2);
+$("pitch").appendChild(d);
+});
+$("tacticalList").innerHTML=state.squad.map(p=>
+`<div class="player"><span>${p.name}<br><small class="muted">${p.pos} • ${p.ovr}</small></span><button onclick="togglePlayer('${p.name}')">${state.lineup.includes(p.name)?"Retirar":"Escalar"}</button></div>`).join("");
+}
+function togglePlayer(name){
+if(state.lineup.includes(name))state.lineup=state.lineup.filter(x=>x!==name);
+else if(state.lineup.length<11)state.lineup.push(name);
+else return alert("Você já tem 11 titulares.");
+renderTactics();save();
+}
+function autoLineup(){
+let ordered=[...state.squad].sort((a,b)=>b.ovr-a.ovr);
+let chosen=[];
+["Goleiro","Defensor","Meio-campo","Atacante"].forEach((pos,i)=>{
+let count=[1,4,3,3][i];
+chosen.push(...ordered.filter(p=>p.pos===pos).slice(0,count));
+});
+for(let p of ordered)if(chosen.length<11&&!chosen.includes(p))chosen.push(p);
+state.lineup=chosen.slice(0,11).map(p=>p.name);
+renderTactics();save();
+}
+function renderMarket(){
+$("marketList").innerHTML=state.market.map((p,i)=>
+`<div class="player"><span><b>${p[0]}</b><br><small>${p[1]} • GER ${p[2]} • ${money(p[3])}</small></span><button onclick="buyPlayer(${i})">Contratar</button></div>`).join("");
+}
+function buyPlayer(i){
+let p=state.market[i];if(!p)return;
+if(state.cash<p[3])return alert("Saldo insuficiente.");
+state.cash-=p[3];state.squad.push({name:p[0],pos:p[1],ovr:p[2]});
+state.history.unshift("Contratação: "+p[0]);state.market.splice(i,1);
+renderAll();save();
+}
+function teamStrength(name){
+if(name==="Atlético-MG"){
+let players=state.lineup.map(n=>state.squad.find(p=>p.name===n)).filter(Boolean);
+if(!players.length)players=state.squad;
+return players.reduce((s,p)=>s+p.ovr,0)/Math.max(1,players.length);
+}
+let seed=0;for(let i=0;i<name.length;i++)seed+=name.charCodeAt(i);
+return 70+(seed%17);
+}
+function poisson(lambda){
+let limit=Math.exp(-lambda),p=1,k=0;
+do{k++;p*=Math.random()}while(p>limit&&k<8);
+return k-1;
+}
+function simulatedScore(home,away){
+let hs=teamStrength(home),as=teamStrength(away);
+let diff=(hs-as)/25;
+let hg=poisson(Math.max(.35,1.35+diff*.65));
+let ag=poisson(Math.max(.3,1.25-diff*.65));
+return[hg,ag];
+}
+function simulateFixture(arr,f){
+if(f.played)return;
+let [h,a]=simulatedScore(f.home,f.away);
+f.played=true;f.score=h+" x "+a;
+updateTeam(arr,f.home,f.away,h,a);
+}
+function simulateGroup(gi){
+let c=$("competitionSelect").value;
+let comp=state.competitions[c];if(!comp||comp.type!=="groups")return;
+let g=comp.groups[gi];
+g.fixtures.forEach(f=>simulateFixture(g.teams,f));
+save();renderCompetition();
+}
+function simulateAllGroups(){
+let comp=state.competitions[$("competitionSelect").value];
+if(!comp||comp.type!=="groups")return;
+comp.groups.forEach(g=>g.fixtures.forEach(f=>simulateFixture(g.teams,f)));
+save();renderCompetition();
+}
+function prepareMatch(gi,fi){
+let c=$("competitionSelect").value,comp=state.competitions[c],f=comp.groups[gi].fixtures[fi];
+if(!f||f.played)return;
+createMatch({type:"group",comp:c,gi,fi,home:f.home,away:f.away});
+}
+function createMatch(data){
+if(state.match&&!state.match.done)return alert("Finalize a partida atual primeiro.");
+state.match={...data,minute:0,h:0,a:0,events:[],done:false,registered:false};
+showMatch();openPage("partida");
+}
+function prepareKnockout(c){
+let comp=state.competitions[c];
+if(!comp)return;
+if(comp.type==="groups"){
+if(comp.stage==="Grupos")return alert("Primeiro termine todos os jogos da fase de grupos.");
+return;
+}
+let round=comp.rounds[comp.roundIndex];
+if(!round)return alert("Competição encerrada.");
+let f=round.fixtures.find(x=>!x.played&&(x.home==="Atlético-MG"||x.away==="Atlético-MG"));
+if(!f)return alert("O Atlético não tem partida pendente nesta fase.");
+createMatch({type:"knockout",comp:c,roundIndex:comp.roundIndex,fi:round.fixtures.indexOf(f),home:f.home,away:f.away});
+}
+function playLeagueRound(){
+if(state.leagueRound>=state.leagueRounds.length)return alert("Brasileirão encerrado!");
+let round=state.leagueRounds[state.leagueRound];
+let f=round.find(x=>!x.played&&(x.home==="Atlético-MG"||x.away==="Atlético-MG"));
+if(!f)return alert("A partida do Atlético nesta rodada já foi realizada.");
+createMatch({type:"league",roundIndex:state.leagueRound,fi:round.indexOf(f),home:f.home,away:f.away});
+}
+function simulateLeagueRound(){
+if(state.leagueRound>=state.leagueRounds.length)return alert("Brasileirão encerrado!");
+let round=state.leagueRounds[state.leagueRound];
+round.forEach(f=>simulateFixture(state.league,f));
+state.leagueRound++;
+state.history.unshift("Brasileirão: rodada "+state.leagueRound+" simulada.");
+save();renderAll();
+}
+function advanceLeague(){
+let round=state.leagueRounds[state.leagueRound];
+if(round&&round.every(f=>f.played))state.leagueRound++;
+}
+function startMatch(){
+let m=state.match;if(!m||m.done)return;
+if(!state.lineup.length)autoLineup();
+m.minute=1;m.events.unshift("1' • Bola rolando!");
+showMatch();save();
+}
+function eventStep(){
+let m=state.match;if(!m||m.done||m.minute===0)return;
+let next=Math.min(90,m.minute+Math.ceil(Math.random()*9));
+m.minute=next;
+let homeChance=teamStrength(m.home)/(teamStrength(m.home)+teamStrength(m.away));
+let team=Math.random()<homeChance?m.home:m.away;
+let r=Math.random(),event;
+if(r<.105){
+if(team===m.home)m.h++;else m.a++;
+event=m.minute+"' • GOOOOOL do "+team+"!";
+}else if(r<.16)event=m.minute+"' • Defesaça do goleiro!";
+else if(r<.34)event=m.minute+"' • Finalização perigosa de "+team+".";
+else if(r<.52)event=m.minute+"' • Cartão amarelo!";
+else if(r<.75)event=m.minute+"' • Boa troca de passes.";
+else event=m.minute+"' • Disputa pela posse de bola.";
+m.events.unshift(event);
+if(m.minute>=90){m.minute=90;m.done=true;m.events.unshift("90' • Fim de jogo!");registerResult(m);}
+showMatch();save();
+}
+function finishMatch(){
+let m=state.match;if(!m||m.done)return;
+while(m.minute<90){
+m.minute=Math.min(90,m.minute+Math.ceil(Math.random()*9));
+if(Math.random()<.12){
+let h=teamStrength(m.home),a=teamStrength(m.away);
+let homeChance=h/(h+a);
+let team=Math.random()<homeChance?m.home:m.away;
+if(team===m.home)m.h++;else m.a++;
+m.events.unshift(m.minute+"' • GOOOOOL do "+team+"!");
+}
+}
+m.done=true;m.events.unshift("90' • Fim de jogo!");
+registerResult(m);showMatch();save();
+}
+function registerResult(m){
+if(m.registered)return;m.registered=true;
+if(m.type==="group"){
+let comp=state.competitions[m.comp],g=comp.groups[m.gi],f=g.fixtures[m.fi];
+if(!f.played){
+f.played=true;f.score=m.h+" x "+m.a;
+updateTeam(g.teams,m.home,m.away,m.h,m.a);
+}
+}else if(m.type==="league"){
+let f=state.leagueRounds[m.roundIndex][m.fi];
+if(!f.played){
+f.played=true;f.score=m.h+" x "+m.a;
+updateTeam(state.league,m.home,m.away,m.h,m.a);
+}
+let round=state.leagueRounds[m.roundIndex];
+round.forEach(x=>simulateFixture(state.league,x));
+advanceLeague();
+}else if(m.type==="knockout"){
+let comp=state.competitions[m.comp];
+let round=comp.rounds[m.roundIndex],f=round.fixtures[m.fi];
+if(!f.played){
+let h=m.h,a=m.a;
+if(h===a){if(Math.random()<.5)h++;else a++;}
+f.played=true;f.score=m.h+" x "+m.a+(m.h===m.a?" (pênaltis)":"");
+f.winner=h>a?m.home:m.away;
+}
+simulateOtherKnockoutMatches(comp,m.fi);
+advanceKnockout(comp);
+}
+if(m.h>m.a){state.cash+=1.2;state.morale=Math.min(99,state.morale+3)}
+else if(m.h<m.a)state.morale=Math.max(40,state.morale-4);
+else state.morale=Math.min(99,state.morale+1);
+state.history.unshift(m.home+" "+m.h+" x "+m.a+" "+m.away);
+$("news").textContent=state.history[0];
+renderAll();save();
+}
+function simulateOtherKnockoutMatches(comp,except){
+let round=comp.rounds[comp.roundIndex];
+round.fixtures.forEach((f,i)=>{
+if(f.played||i===except)return;
+let [h,a]=simulatedScore(f.home,f.away);
+let winner=h===a?(Math.random()<.5?f.home:f.away):(h>a?f.home:f.away);
+f.played=true;f.score=h+" x "+a+(h===a?" (pênaltis)":"");f.winner=winner;
+});
+}
+function advanceKnockout(comp){
+let round=comp.rounds[comp.roundIndex];
+if(!round||!round.fixtures.every(f=>f.played))return;
+let winners=round.fixtures.map(f=>f.winner);
+if(winners.length===1){
+comp.champion=winners[0];comp.stage="Encerrada";
+state.history.unshift("🏆 "+comp.champion+" campeão da "+comp.name+"!");
+return;
+}
+let fixtures=[];
+for(let i=0;i<winners.length;i+=2){
+fixtures.push({home:winners[i],away:winners[i+1],played:false,score:"",winner:null});
+}
+comp.roundIndex++;
+comp.stage=stageName(fixtures.length);
+comp.rounds.push({name:comp.stage,fixtures});
+}
+function startGroupKnockout(comp){
+if(comp.stage!=="Grupos")return;
+if(!comp.groups.every(g=>g.fixtures.every(f=>f.played))){
+return alert("Ainda existem partidas pendentes na fase de grupos.");
+}
+let qualifiers=[];
+comp.groups.forEach(g=>{
+let sorted=[...g.teams].sort(sortTable);
+qualifiers.push(sorted[0].name,sorted[1].name);
+});
+let fixtures=[];
+for(let i=0;i<qualifiers.length;i+=2){
+fixtures.push({home:qualifiers[i],away:qualifiers[i+1],played:false,score:"",winner:null});
+}
+comp.rounds=[{name:"Oitavas de final",fixtures}];
+comp.roundIndex=0;comp.stage="Oitavas de final";
+save();renderCompetition();
+}
+function simulateKnockoutRound(){
+let comp=state.competitions[$("competitionSelect").value];
+if(!comp||comp.type!=="knockout")return;
+let round=comp.rounds[comp.roundIndex];
+if(!round)return alert("Competição encerrada.");
+round.fixtures.forEach(f=>{
+if(f.played)return;
+let[h,a]=simulatedScore(f.home,f.away);
+f.played=true;f.score=h+" x "+a+(h===a?" (pênaltis)":"");
+f.winner=h===a?(Math.random()<.5?f.home:f.away):(h>a?f.home:f.away);
+});
+advanceKnockout(comp);save();renderCompetition();
+}
+function simulateAllCompetition(){
+let c=$("competitionSelect").value,comp=state.competitions[c];
+if(!comp)return;
+if(comp.type==="groups"){
+simulateAllGroups();
+startGroupKnockout(comp);
+return;
+}
+while(comp.stage!=="Encerrada"){
+simulateKnockoutRound();
+}
+}
+function renderCompetition(){
+let c=$("competitionSelect").value,html="";
+if(c==="Brasileirão"){
+let sorted=[...state.league].sort(sortTable);
+let round=state.leagueRounds[state.leagueRound]||[];
+let match=round.find(f=>f.home==="Atlético-MG"||f.away==="Atlético-MG");
+html=`<div class="notice">Rodada ${Math.min(state.leagueRound+1,38)} de 38 • Jogos disputados: ${state.league.reduce((s,t)=>s+t.j,0)/2}</div>
+<h3>Classificação do Brasileirão</h3>
+<div class="tablewrap"><table><tr><th>#</th><th>Clube</th><th>PTS</th><th>J</th><th>V</th><th>E</th><th>D</th><th>SG</th></tr>
+${sorted.map((t,i)=>`<tr class="${t.name==="Atlético-MG"?"highlight":""}"><td>${i+1}</td><td>${t.name}</td><td>${t.pts}</td><td>${t.j}</td><td>${t.v}</td><td>${t.e}</td><td>${t.d}</td><td>${t.gp-t.gc}</td></tr>`).join("")}</table></div>
+<div class="actions">
+<button class="primary" onclick="playLeagueRound()" ${!match?"disabled":""}>Jogar partida do Atlético</button>
+<button onclick="simulateLeagueRound()">Simular rodada inteira</button>
+</div>
+${match?`<p>Próximo jogo: <b>${match.home} x ${match.away}</b></p>`:"Brasileirão encerrado."}`;
+}else{
+let comp=state.competitions[c];
+if(!comp){$("competitionContent").innerHTML="Competição indisponível.";return;}
+if(comp.type==="groups"){
+html+=`<div class="notice">Fase atual: ${comp.stage}. Cada grupo possui seis jogos. Os dois primeiros avançam às oitavas.</div>
+<div class="actions"><button class="primary" onclick="simulateAllGroups()">Simular todos os grupos</button>
+<button onclick="startGroupKnockout(${JSON.stringify(c)})">Gerar mata-mata</button></div>`;
+comp.groups.forEach((g,gi)=>{
+html+=`<div class="card"><h3>${g.name}</h3><div class="tablewrap"><table>
+<tr><th>Clube</th><th>PTS</th><th>J</th><th>V</th><th>E</th><th>D</th><th>SG</th></tr>
+${[...g.teams].sort(sortTable).map(t=>`<tr class="${t.name==="Atlético-MG"?"highlight":""}"><td>${t.name}</td><td>${t.pts}</td><td>${t.j}</td><td>${t.v}</td><td>${t.e}</td><td>${t.d}</td><td>${t.gp-t.gc}</td></tr>`).join("")}</table></div>
+<h4>Jogos</h4>${g.fixtures.map((f,fi)=>`<div class="player"><span>${f.home} x ${f.away}</span><b>${f.played?f.score:"A definir"}</b>${!f.played&&[f.home,f.away].includes("Atlético-MG")?`<button onclick="prepareMatch(${gi},${fi})">Jogar</button>`:""}</div>`).join("")}
+<button onclick="simulateGroup(${gi})">Simular grupo</button></div>`;
+});
+}else{
+let round=comp.rounds[comp.roundIndex];
+html=`<div class="notice">Fase atual: ${comp.stage}</div>
+<div class="actions"><button class="primary" onclick="prepareKnockout('${c}')">Jogar partida do Atlético</button><button onclick="simulateKnockoutRound()">Simular fase inteira</button><button onclick="simulateAllCompetition()">Simular competição inteira</button></div>`;
+if(round){
+html+=`<h3>${round.name}</h3>`;
+round.fixtures.forEach((f,i)=>{
+html+=`<div class="player"><span>${f.home} x ${f.away}</span><b>${f.played?f.score:"A definir"}</b>${!f.played&&(f.home==="Atlético-MG"||f.away==="Atlético-MG")?`<button onclick="createMatch({type:'knockout',comp:'${c}',roundIndex:${comp.roundIndex},fi:${i},home:'${f.home}',away:'${f.away}'})">Jogar</button>`:""}</div>`;
+});
+}else if(comp.champion){
+html+=`<div class="card"><h2 class="sectionTitle">🏆 CAMPEÃO</h2><div class="metric">${comp.champion}</div></div>`;
+}
+}
+}
+$("competitionContent").innerHTML=html;
+}
+function showMatch(){
+let m=state.match;if(!m)return;
+$("matchTitle").textContent=m.home+" x "+m.away;
+$("awayName").textContent=m.away.toUpperCase();
+$("homeScore").textContent=m.h;$("awayScore").textContent=m.a;
+$("minute").textContent=m.minute?m.minute+"'":"PRÉ-JOGO";
+$("matchLog").innerHTML=m.events.map(x=>"<p>"+x+"</p>").join("")||"Prepare sua equipe!";
+$("nextEvent").disabled=m.minute===0||m.done;
+$("finishMatch").disabled=m.minute===0||m.done;
+$("matchPitch").querySelectorAll(".dot").forEach(x=>x.remove());
+let pos=[[50,88],[20,72],[40,76],[60,76],[80,72],[30,52],[50,58],[70,52],[22,27],[50,20],[78,27]];
+for(let i=0;i<11;i++)for(let side=0;side<2;side++){
+let d=document.createElement("div");d.className="dot"+(side?" opponent":"");
+d.style.left=(side?100-pos[i][0]:pos[i][0])+"%";d.style.top=pos[i][1]+"%";
+d.textContent=i+1;$("matchPitch").appendChild(d);
+}
+}
+function upgradeStadium(){
+if(state.cash<10)return alert("Saldo insuficiente.");
+state.cash-=10;state.stadium++;state.capacity+=5000;
+state.history.unshift("Estádio ampliado!");renderAll();save();
+}
+function playYouth(category){
+let result=Math.floor(Math.random()*3)+1;
+$(category==="Sub-17"?"u17":"u20").textContent="Torneio concluído: "+result+"º lugar.";
+state.cash+=result===1?1:.3;renderAll();save();
+}
+function generateYouth(){
+let names=["João Pedro","Lucas","Matheus","Gabriel","Enzo","Arthur","Rafael"];
+let positions=["Goleiro","Defensor","Meio-campo","Atacante"];
+let p={name:names[Math.floor(Math.random()*names.length)]+" da Base",pos:positions[Math.floor(Math.random()*4)],ovr:60+Math.floor(Math.random()*16)};
+state.youth.push(p);generateYouthList();save();
+}
+function promote(name){
+let p=state.youth.find(x=>x.name===name);if(!p)return;
+state.squad.push(p);state.youth=state.youth.filter(x=>x!==p);
+renderAll();save();
+}
+function generateYouthList(){
+$("youthList").innerHTML=state.youth.map(x=>`<div class="player">${x.name} • ${x.pos} • GER ${x.ovr}<button onclick="promote('${x.name}')">Promover</button></div>`).join("");
+}
+function renderFinance(){
+$("financeHistory").innerHTML=state.history.slice(0,15).map(x=>`<div class="player">${x}</div>`).join("");
+}
+function renderAll(){
+renderHeader();renderSquad();renderTactics();renderMarket();renderCompetition();renderFinance();
+let pos=[...state.league].sort(sortTable).findIndex(t=>t.name==="Atlético-MG")+1;
+$("leaguePos").textContent=pos+"º";
+$("nextComp").textContent=$("competitionSelect").value;
+$("nextOpponent").textContent="Atlético-MG • próxima rodada";
+if(state.match)showMatch();
+generateYouthList();
+}
+function save(){
+try{localStorage.setItem("galoManagerSave",JSON.stringify(state))}catch(e){}
+}
+function load(){
+try{
+let s=JSON.parse(localStorage.getItem("galoManagerSave"));
+if(s&&s.squad&&s.squad.length&&s.competitions&&s.leagueRounds){
+Object.assign(state,s);return true;
+}
+}catch(e){}
+return false;
+}
+if(!load())newSeason();else renderAll();
+window.addEventListener("beforeunload",save);
+</script>
+</body>
+</html>
